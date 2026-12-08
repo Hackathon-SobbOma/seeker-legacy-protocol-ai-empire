@@ -10,6 +10,7 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { handleStripeWebhook } from "../stripe-webhook";
 import { registerSocialDbBridgeRoutes } from "../social-db-bridge";
+import { registerSocialOAuthRoutes } from "../social-oauth";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -44,6 +45,8 @@ async function startServer() {
   registerOAuthRoutes(app);
   // Private Worker-to-MySQL bridge; bearer secret is never accepted from browser auth.
   registerSocialDbBridgeRoutes(app);
+  // X and LinkedIn OAuth connections with server-side token handling
+  registerSocialOAuthRoutes(app);
   // Chat API with streaming and tool calling
   registerChatRoutes(app);
   // tRPC API
