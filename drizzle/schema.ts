@@ -8,7 +8,8 @@ import {
   decimal,
   json,
   boolean,
-  bigint
+  bigint,
+  uniqueIndex
 } from "drizzle-orm/mysql-core";
 
 /**
@@ -29,6 +30,30 @@ export const users = mysqlTable("users", {
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
+
+/**
+ * Encrypted social provider credentials owned by a Manus user.
+ * Plaintext access or refresh tokens must never be stored here.
+ */
+export const socialConnections = mysqlTable("social_connections", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  provider: mysqlEnum("provider", ["x", "linkedin"]).notNull(),
+  providerAccountId: varchar("providerAccountId", { length: 191 }).notNull(),
+  displayName: varchar("displayName", { length: 255 }),
+  encryptedAccessToken: text("encryptedAccessToken"),
+  encryptedRefreshToken: text("encryptedRefreshToken"),
+  tokenExpiresAt: timestamp("tokenExpiresAt"),
+  scopes: text("scopes"),
+  status: mysqlEnum("status", ["active", "revoked"]).default("active").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  userProviderUnique: uniqueIndex("social_connections_user_provider_unique").on(table.userId, table.provider),
+}));
+
+export type SocialConnection = typeof socialConnections.$inferSelect;
+export type InsertSocialConnection = typeof socialConnections.$inferInsert;
 
 /**
  * Trading agents table - stores configuration and metadata for each agent

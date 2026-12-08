@@ -14,7 +14,8 @@ import {
   BlockchainTransaction,
   RevenueTracking,
   ClawaiSkillsLog,
-  AutomatedTask
+  AutomatedTask,
+  socialConnections
 } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
@@ -103,6 +104,84 @@ export async function getUserByOpenId(openId: string) {
 
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
   return result.length > 0 ? result[0] : undefined;
+}
+
+// ============= SOCIAL CONNECTION BRIDGE OPERATIONS =============
+
+export type SocialProvider = "x" | "linkedin";
+
+export type SocialConnectionBridgeInput = {
+  provider: SocialProvider;
+  providerAccountId: string;
+  displayName?: string | null;
+  encryptedAccessToken: string;
+  encryptedRefreshToken?: string | null;
+  tokenExpiresAt?: Date | null;
+  scopes?: string | null;
+};
+
+export async function upsertSocialConnection(userId: number, input: SocialConnectionBridgeInput) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+
+  const existing = await database.select({ id: socialConnections.id })
+    .from(socialConnections)
+    .where(and(eq(socialConnections.userId, userId), eq(socialConnections.provider, input.provider)))
+    .limit(1);
+
+  const values = {
+    userId,
+    provider: input.provider,
+    providerAccountId: input.providerAccountId,
+    displayName: input.displayName ?? null,
+    encryptedAccessToken: input.encryptedAccessToken,
+    encryptedRefreshToken: input.encryptedRefreshToken ?? null,
+    tokenExpiresAt: input.tokenExpiresAt ?? null,
+    scopes: input.scopes ?? null,
+    status: "active" as const,
+  };
+
+  if (existing[0]) {
+    await database.update(socialConnections).set(values).where(eq(socialConnections.id, existing[0].id));
+    return existing[0].id;
+  }
+
+  const result = await database.insert(socialConnections).values(values);
+  return result[0].insertId;
+}
+
+export async function getSocialConnectionsByUserId(userId: number) {
+  const database = await getDb();
+  if (!database) return [];
+
+  return database.select({
+    id: socialConnections.id,
+    provider: socialConnections.provider,
+    providerAccountId: socialConnections.providerAccountId,
+    displayName: socialConnections.displayName,
+    tokenExpiresAt: socialConnections.tokenExpiresAt,
+    scopes: socialConnections.scopes,
+    status: socialConnections.status,
+    createdAt: socialConnections.createdAt,
+    updatedAt: socialConnections.updatedAt,
+  }).from(socialConnections)
+    .where(eq(socialConnections.userId, userId))
+    .orderBy(desc(socialConnections.updatedAt))
+    .limit(20);
+}
+
+export async function revokeSocialConnection(userId: number, provider: SocialProvider) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+
+  return database.update(socialConnections).set({
+    status: "revoked",
+    encryptedAccessToken: null,
+    encryptedRefreshToken: null,
+  }).where(and(
+    eq(socialConnections.userId, userId),
+    eq(socialConnections.provider, provider),
+  ));
 }
 
 // ============= TRADING AGENT OPERATIONS =============

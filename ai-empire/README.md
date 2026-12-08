@@ -29,6 +29,29 @@ pnpm --dir ai-empire deploy
 
 The cron trigger is configured for every 15 minutes. This is legitimate event-driven execution, not a claim of uninterrupted 24/7 activity. Cloudflare free-tier limits, account quotas, and provider policies remain in force.
 
+### Worker-to-MySQL social bridge
+
+The Worker can mirror encrypted social connection records into the application MySQL database through these private endpoints:
+
+```text
+GET  /api/internal/social-connections/connections?userOpenId=...
+POST /api/internal/social-connections/upsert
+POST /api/internal/social-connections/revoke
+```
+
+Configure the same high-entropy secret in both runtimes, never in browser code:
+
+```bash
+# Application server environment
+SOCIAL_DB_BRIDGE_SECRET=<random 32+ byte secret>
+
+# Worker secrets
+pnpm --dir ai-empire exec wrangler secret put SOCIAL_DB_BRIDGE_SECRET
+pnpm --dir ai-empire exec wrangler secret put SOCIAL_DB_BRIDGE_URL
+```
+
+`SOCIAL_DB_BRIDGE_URL` must be an HTTPS base URL ending in `/api/internal/social-connections`. The server compares bearer tokens with constant-time comparison, returns `404` for unauthenticated callers, validates payloads strictly, applies `Cache-Control: no-store`, and excludes encrypted token columns from list responses. Migration `drizzle/0003_wild_sunspot.sql` creates `social_connections` with a unique `(userId, provider)` constraint.
+
 ## API
 
 - `GET /health` — health and execution-mode check

@@ -1,7 +1,8 @@
 import { runCycle, type EmpireState as EmpireSnapshot, type StateStore } from "./core";
 import { askLLM, type LLMEnv } from "./llm";
+import type { SocialBridgeEnv } from "./social-db-bridge";
 
-type Env = LLMEnv & { EMPIRE_STATE: DurableObjectNamespace; ENVIRONMENT?: string };
+type Env = LLMEnv & SocialBridgeEnv & { EMPIRE_STATE: DurableObjectNamespace; ENVIRONMENT?: string };
 type DurableObjectNamespace = { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): DurableObjectStub };
 type DurableObjectId = unknown;
 type DurableObjectStub = { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
